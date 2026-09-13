@@ -1,0 +1,14 @@
+{
+	"folders": [
+		{
+			"name": "SAD",
+			"path": "."
+		},
+		{
+			"path": "../Database"
+		}
+	],
+	"settings": {
+		"liveServer.settings.multiRootWorkspaceName": "Database"
+	}
+}
