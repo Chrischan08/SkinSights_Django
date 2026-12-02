@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Login - SkinSights</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background-color: #0b132b; color: #fff; display: flex; justify-content: center; align-items: center; height: 100vh; }
+        .login-card { background-color: #111c3a; padding: 40px; border-radius: 12px; border: 1px solid #1e293b; box-shadow: 0 8px 16px rgba(0,0,0,0.3); width: 420px; text-align: center; }
+        h2 { color: #3b82f6; font-size: 24px; margin-bottom: 5px; font-weight: bold; }
+        .subtitle { color: #94a3b8; font-size: 13px; margin-bottom: 25px; }
+        .form-group { margin-bottom: 20px; text-align: left; }
+        label { display: block; margin-bottom: 6px; font-weight: 500; color: #94a3b8; font-size: 13px; }
+        input[type="text"], input[type="password"] { width: 100%; padding: 12px; background-color: #0b132b; border: 1px solid #1e293b; border-radius: 6px; color: #fff; font-size: 14px; outline: none; }
+        input:focus { border-color: #3b82f6; }
+        button { width: 100%; padding: 12px; background-color: #0284c7; border: none; color: white; font-weight: bold; border-radius: 6px; cursor: pointer; font-size: 15px; margin-top: 5px; }
+        button:hover { background-color: #0369a1; }
+        .footer-links { display: flex; justify-content: center; margin-top: 25px; font-size: 13px; }
+        .footer-links a { color: #3b82f6; text-decoration: none; }
+        .footer-links a:hover { text-decoration: underline; }
+        .error { background-color: rgba(239, 68, 68, 0.1); border: 1px solid #ef4444; color: #ef4444; padding: 10px; border-radius: 6px; font-size: 13px; margin-bottom: 20px; text-align: left; }
+    </style>
+</head>
+<body>
+<div class="login-card">
+    <h2>SkinSights</h2>
+    <div class="subtitle">Sign in to access your account</div>
+
+    {% if error %}
+        <div class="error">{{ error }}</div>
+    {% endif %}
+
+    <form action="{% url 'login' %}" method="POST">
+        {% csrf_token %}
+        <div class="form-group">
+            <label for="username">Username</label>
+            <input type="text" id="username" name="username" placeholder="Enter your username" required>
+        </div>
+        <div class="form-group">
+            <label for="password">Password</label>
+            <input type="password" id="password" name="password" placeholder="Enter your password" required>
+        </div>
+        <button type="submit">Sign In</button>
+    </form>
+
+    <div class="footer-links">
+        <a href="{% url 'forgot_password' %}">Forgot Password?</a>
+    </div>
+</div>
+</body>
+</html>

@@ -1,0 +1,338 @@
+{% extends "core/base.html" %}
+{% block title %}Record Management - SkinSights{% endblock %}
+
+{% block extra_css %}
+<style>
+    .form-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; margin-bottom: 15px; }
+    .form-group label { display: block; margin-bottom: 6px; color: #94a3b8; font-size: 13px; }
+    .form-group input[type="text"],
+    .form-group input[type="number"] { width: 100%; }
+
+    .dropzone {
+        position: relative;
+        border: 2px dashed #334155;
+        border-radius: 10px;
+        background: #0b132b;
+        padding: 18px;
+        text-align: center;
+        cursor: pointer;
+        transition: border-color 0.2s, background 0.2s;
+        margin-bottom: 15px;
+    }
+    .dropzone:hover,
+    .dropzone.dragover {
+        border-color: #3b82f6;
+        background: #132247;
+    }
+    .dropzone input[type="file"] {
+        display: none;
+    }
+    .dropzone-title {
+        color: #e2e8f0;
+        font-size: 14px;
+        font-weight: 600;
+        margin-bottom: 4px;
+    }
+    .dropzone-hint {
+        color: #94a3b8;
+        font-size: 12px;
+    }
+    .dropzone-preview {
+        margin-top: 12px;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+    }
+    .dropzone-preview img {
+        max-height: 72px;
+        max-width: 110px;
+        border-radius: 6px;
+        border: 1px solid #1e293b;
+        object-fit: cover;
+    }
+    .dropzone-filename {
+        color: #93c5fd;
+        font-size: 12px;
+        word-break: break-all;
+    }
+
+    .thumb-img {
+        width: 44px;
+        height: 44px;
+        object-fit: cover;
+        border-radius: 6px;
+        border: 1px solid #1e293b;
+        vertical-align: middle;
+    }
+
+    .search-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; gap: 15px; }
+    .search-bar input { flex: 1; }
+    .modal { display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.75); justify-content: center; align-items: center; }
+    .modal-content { background: #111c3a; padding: 30px; border-radius: 10px; border: 1px solid #1e293b; width: 460px; max-width: 92vw; }
+    .modal-content h3 { margin-bottom: 20px; font-size: 18px; color: #f8fafc; }
+    .modal-content .form-group { margin-bottom: 15px; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+    .pagination-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 20px; padding-top: 15px; border-top: 1px solid #1e293b; }
+    .pagination-info { color: #94a3b8; font-size: 13px; }
+    .pagination-links { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .page-link { display: inline-block; padding: 6px 12px; border-radius: 6px; background: #0f172a; border: 1px solid #1e293b; color: #e2e8f0; text-decoration: none; font-size: 13px; }
+    .page-link:hover { background: #1e293b; }
+    .page-link.active { background: #2563eb; border-color: #2563eb; color: #ffffff; font-weight: 600; }
+</style>
+{% endblock %}
+
+{% block content %}
+<h2>Record Management</h2>
+<p class="subtitle">{% if is_admin %}Manage and monitor all system diagnostic records{% else %}Create, view, update, or delete your diagnostic records{% endif %}</p>
+
+{% if success %}<div class="alert-success">{{ success }}</div>{% endif %}
+{% if error %}<div class="alert-error">{{ error }}</div>{% endif %}
+
+<div class="card">
+    <h3 style="margin-bottom: 15px; font-size: 16px;">Add New Diagnostic Record</h3>
+    <form method="POST" action="{% url 'manage_records' %}" enctype="multipart/form-data">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="create">
+        <div class="form-grid">
+            <div class="form-group">
+                <label>Patient Name</label>
+                <input type="text" name="patient_name" placeholder="e.g., Juan Dela Cruz" required>
+            </div>
+            <div class="form-group">
+                <label>Predicted Disease</label>
+                <input type="text" name="predicted_diseases" placeholder="e.g., Eczema" required>
+            </div>
+            <div class="form-group">
+                <label>Confidence Score (0.0000 - 1.0000)</label>
+                <input type="number" step="0.0001" min="0" max="1" name="confidence_score" placeholder="0.9500" required>
+            </div>
+            <div class="form-group">
+                <label>Skin Image</label>
+                <div class="dropzone" id="createDropzone" onclick="document.getElementById('create_image_file').click();">
+                    <input type="file" id="create_image_file" name="image_file" accept="image/*" required>
+                    <div class="dropzone-title">Drag &amp; drop an image here, or click to upload</div>
+                    <div class="dropzone-hint">Supports JPG, PNG, WEBP</div>
+                    <div class="dropzone-preview" id="createPreviewBox">
+                        <img id="createPreviewImg" src="" alt="Preview">
+                        <span class="dropzone-filename" id="createFileName"></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <button type="submit">Add Record</button>
+    </form>
+</div>
+
+<div class="card">
+    <form method="GET" action="{% url 'manage_records' %}" class="search-bar">
+        <input type="text" name="search" value="{{ search }}" placeholder="{% if is_admin %}Search by patient, disease, or username...{% else %}Search by patient or predicted disease...{% endif %}">
+        <button type="submit" class="btn-sm">Search</button>
+        {% if search %}
+            <a href="{% url 'manage_records' %}" class="btn-secondary btn-sm">Clear</a>
+        {% endif %}
+    </form>
+
+    <table>
+        <thead>
+            <tr>
+                <th>ID</th>
+                {% if is_admin %}<th>User</th>{% endif %}
+                <th>Patient</th>
+                <th>Predicted Disease</th>
+                <th>Confidence</th>
+                <th>Image</th>
+                <th>Timestamp</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for r in records %}
+            <tr>
+                <td>{{ r.log_id }}</td>
+                {% if is_admin %}<td>{{ r.user_username }}</td>{% endif %}
+                <td>{{ r.patient_name }}</td>
+                <td>{{ r.predicted_diseases }}</td>
+                <td>{{ r.confidence_pct }}</td>
+                <td>
+                    {% if r.image_path %}
+                        <a href="{{ r.image_path }}" target="_blank" style="display:inline-flex; align-items:center; gap:8px; color:#93c5fd; text-decoration:none;">
+                            <img src="{{ r.image_path }}" alt="Scan" class="thumb-img">
+                            <span>View</span>
+                        </a>
+                    {% else %}
+                        <span style="color:#94a3b8;">—</span>
+                    {% endif %}
+                </td>
+                <td>{{ r.log_timestamp }}</td>
+                <td style="white-space: nowrap;">
+                    <button type="button" class="btn-edit" onclick="openEditModal('{{ r.log_id }}', '{{ r.patient_name|default:''|escapejs }}', '{{ r.predicted_diseases|escapejs }}', '{{ r.confidence_score }}', '{{ r.image_path|default:''|escapejs }}')">Edit</button>
+                    <form method="POST" action="{% url 'manage_records' %}" style="display:inline;" onsubmit="return confirm('Delete this record?');">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="delete">
+                        <input type="hidden" name="log_id" value="{{ r.log_id }}">
+                        <button type="submit" class="btn-danger">Delete</button>
+                    </form>
+                </td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="{% if is_admin %}8{% else %}7{% endif %}" style="text-align:center; color:#94a3b8;">No records found.</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    {% if page_obj and page_obj.paginator.count > 0 %}
+    <div class="pagination-bar">
+        <div class="pagination-info">
+            Showing {{ page_obj.start_index }}–{{ page_obj.end_index }} of {{ page_obj.paginator.count }} records (Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }})
+        </div>
+        {% if page_obj.has_other_pages %}
+        <div class="pagination-links">
+            {% if page_obj.has_previous %}
+                <a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if search %}&search={{ search|urlencode }}{% endif %}">Previous</a>
+            {% endif %}
+
+            {% for num in page_obj.paginator.page_range %}
+                {% if page_obj.number == num %}
+                    <span class="page-link active">{{ num }}</span>
+                {% else %}
+                    <a class="page-link" href="?page={{ num }}{% if search %}&search={{ search|urlencode }}{% endif %}">{{ num }}</a>
+                {% endif %}
+            {% endfor %}
+
+            {% if page_obj.has_next %}
+                <a class="page-link" href="?page={{ page_obj.next_page_number }}{% if search %}&search={{ search|urlencode }}{% endif %}">Next</a>
+            {% endif %}
+        </div>
+        {% endif %}
+    </div>
+    {% endif %}
+</div>
+
+<div id="editModal" class="modal">
+    <div class="modal-content">
+        <h3>Edit Diagnostic Record</h3>
+        <form method="POST" action="{% url 'manage_records' %}" enctype="multipart/form-data">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="update">
+            <input type="hidden" id="edit_log_id" name="log_id">
+            <div class="form-group">
+                <label>Patient Name</label>
+                <input type="text" id="edit_patient" name="patient_name" required>
+            </div>
+            <div class="form-group">
+                <label>Predicted Disease</label>
+                <input type="text" id="edit_disease" name="predicted_diseases" required>
+            </div>
+            <div class="form-group">
+                <label>Confidence Score (0.0000 - 1.0000)</label>
+                <input type="number" step="0.0001" min="0" max="1" id="edit_confidence" name="confidence_score" required>
+            </div>
+            <div class="form-group">
+                <label>Replace Image (Optional)</label>
+                <div class="dropzone" id="editDropzone" onclick="document.getElementById('edit_image_file').click();">
+                    <input type="file" id="edit_image_file" name="image_file" accept="image/*">
+                    <div class="dropzone-title">Drag &amp; drop a new image, or click to choose</div>
+                    <div class="dropzone-hint">Leave empty to keep the current image</div>
+                    <div class="dropzone-preview" id="editPreviewBox">
+                        <img id="editPreviewImg" src="" alt="Preview">
+                        <span class="dropzone-filename" id="editFileName"></span>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-actions">
+                <button type="button" class="btn-secondary btn-sm" onclick="closeEditModal()">Cancel</button>
+                <button type="submit" class="btn-sm">Save Changes</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function showFilePreview(file, previewBoxId, previewImgId, fileNameId) {
+    if (!file) return;
+    const box = document.getElementById(previewBoxId);
+    const img = document.getElementById(previewImgId);
+    const nameEl = document.getElementById(fileNameId);
+    nameEl.textContent = file.name;
+    if (file.type.startsWith("image/")) {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            img.src = e.target.result;
+            box.style.display = "flex";
+        };
+        reader.readAsDataURL(file);
+    } else {
+        img.removeAttribute("src");
+        box.style.display = "flex";
+    }
+}
+
+function setupDropzone(dropzoneId, inputId, previewBoxId, previewImgId, fileNameId) {
+    const zone = document.getElementById(dropzoneId);
+    const input = document.getElementById(inputId);
+
+    input.addEventListener("change", function() {
+        if (input.files && input.files.length > 0) {
+            showFilePreview(input.files[0], previewBoxId, previewImgId, fileNameId);
+        }
+    });
+
+    ["dragenter", "dragover"].forEach(eventName => {
+        zone.addEventListener(eventName, function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            zone.classList.add("dragover");
+        });
+    });
+
+    ["dragleave", "drop"].forEach(eventName => {
+        zone.addEventListener(eventName, function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            zone.classList.remove("dragover");
+        });
+    });
+
+    zone.addEventListener("drop", function(e) {
+        const files = e.dataTransfer.files;
+        if (files && files.length > 0) {
+            input.files = files;
+            showFilePreview(files[0], previewBoxId, previewImgId, fileNameId);
+        }
+    });
+}
+
+setupDropzone("createDropzone", "create_image_file", "createPreviewBox", "createPreviewImg", "createFileName");
+setupDropzone("editDropzone", "edit_image_file", "editPreviewBox", "editPreviewImg", "editFileName");
+
+function openEditModal(id, patient, disease, confidence, currentImageUrl) {
+    document.getElementById('edit_log_id').value = id;
+    document.getElementById('edit_patient').value = patient;
+    document.getElementById('edit_disease').value = disease;
+    document.getElementById('edit_confidence').value = confidence;
+    document.getElementById('edit_image_file').value = "";
+
+    const box = document.getElementById('editPreviewBox');
+    const img = document.getElementById('editPreviewImg');
+    const nameEl = document.getElementById('editFileName');
+    if (currentImageUrl) {
+        img.src = currentImageUrl;
+        nameEl.textContent = "Current image";
+        box.style.display = "flex";
+    } else {
+        box.style.display = "none";
+    }
+
+    document.getElementById('editModal').style.display = 'flex';
+}
+
+function closeEditModal() {
+    document.getElementById('editModal').style.display = 'none';
+}
+</script>
+{% endblock %}

@@ -1,0 +1,121 @@
+{% extends "core/base.html" %}
+{% block title %}Admin Panel - SkinSights{% endblock %}
+
+{% block extra_css %}
+<style>
+    .search-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; gap: 15px; }
+    .search-bar input { flex: 1; }
+    .badge-admin { background-color: rgba(56, 189, 248, 0.15); color: #38bdf8; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+    .badge-user { background-color: rgba(148, 163, 184, 0.15); color: #cbd5e1; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+    .pagination-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 20px; padding-top: 15px; border-top: 1px solid #1e293b; }
+    .pagination-info { color: #94a3b8; font-size: 13px; }
+    .pagination-links { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .page-link { display: inline-block; padding: 6px 12px; border-radius: 6px; background: #0f172a; border: 1px solid #1e293b; color: #e2e8f0; text-decoration: none; font-size: 13px; }
+    .page-link:hover { background: #1e293b; }
+    .page-link.active { background: #2563eb; border-color: #2563eb; color: #ffffff; font-weight: 600; }
+</style>
+{% endblock %}
+
+{% block content %}
+<h2>Admin Panel</h2>
+<p class="subtitle">System user directory and recent audit activity</p>
+
+<div class="card">
+    <h3 style="margin-bottom: 15px; font-size: 16px;">Registered Users</h3>
+    <form method="GET" action="{% url 'admin_panel' %}" class="search-bar">
+        <input type="text" name="search" value="{{ search }}" placeholder="Search by username or role...">
+        <button type="submit" class="btn-sm">Search</button>
+        {% if search %}
+            <a href="{% url 'admin_panel' %}" class="btn-secondary btn-sm">Clear</a>
+        {% endif %}
+    </form>
+
+    <table>
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Username</th>
+                <th>Role</th>
+                <th>Status</th>
+                <th>Created At</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for u in users %}
+            <tr>
+                <td>{{ u.user_id }}</td>
+                <td>{{ u.user_username }}</td>
+                <td>
+                    {% if u.user_type_name|lower == "admin" %}
+                        <span class="badge-admin">{{ u.user_type_name }}</span>
+                    {% else %}
+                        <span class="badge-user">{{ u.user_type_name }}</span>
+                    {% endif %}
+                </td>
+                <td>{{ u.status_name }}</td>
+                <td>{{ u.user_created_at }}</td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="5" style="text-align:center; color:#94a3b8;">No users found.</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    {% if page_obj and page_obj.paginator.count > 0 %}
+    <div class="pagination-bar">
+        <div class="pagination-info">
+            Showing {{ page_obj.start_index }}–{{ page_obj.end_index }} of {{ page_obj.paginator.count }} users (Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }})
+        </div>
+        {% if page_obj.has_other_pages %}
+        <div class="pagination-links">
+            {% if page_obj.has_previous %}
+                <a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if search %}&search={{ search|urlencode }}{% endif %}">Previous</a>
+            {% endif %}
+
+            {% for num in page_obj.paginator.page_range %}
+                {% if page_obj.number == num %}
+                    <span class="page-link active">{{ num }}</span>
+                {% else %}
+                    <a class="page-link" href="?page={{ num }}{% if search %}&search={{ search|urlencode }}{% endif %}">{{ num }}</a>
+                {% endif %}
+            {% endfor %}
+
+            {% if page_obj.has_next %}
+                <a class="page-link" href="?page={{ page_obj.next_page_number }}{% if search %}&search={{ search|urlencode }}{% endif %}">Next</a>
+            {% endif %}
+        </div>
+        {% endif %}
+    </div>
+    {% endif %}
+</div>
+
+<div class="card">
+    <h3 style="margin-bottom: 15px; font-size: 16px;">Recent Audit Logs</h3>
+    <table>
+        <thead>
+            <tr>
+                <th>Audit ID</th>
+                <th>User ID</th>
+                <th>Action Performed</th>
+                <th>Timestamp</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for log in audit_logs %}
+            <tr>
+                <td>{{ log.audit_id }}</td>
+                <td>{{ log.user_id }}</td>
+                <td>{{ log.action_perform }}</td>
+                <td>{{ log.audit_timestamp }}</td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="4" style="text-align:center; color:#94a3b8;">No audit logs available.</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}
